@@ -3,9 +3,12 @@ import L from 'leaflet';
 import {
   Activity, AlertTriangle, ArrowDownRight, ArrowRight, ArrowUpRight, Bell,
   Camera, Check, ChevronDown, Clock3, CloudSun, Compass, Crosshair, ExternalLink,
-  Flame, Gauge, History, Layers3, LocateFixed, Map as MapIcon, MapPin,
+  Flame, Gauge, History, Layers3, LocateFixed, Map as MapIcon, MapPin, MessageCircle,
   Menu, Radio, Search, Settings2, ShieldCheck, Satellite, Thermometer, Wind, X
 } from 'lucide-react';
+
+const WHATSAPP_NUMBER = '6285286534833';
+const WHATSAPP_URL = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('Halo RAKSAWANA, saya membutuhkan informasi terkait pemantauan karhutla.')}`;
 
 const LOCATIONS = [
   { id: 'LOC-01', name: 'Taman Nasional Kutai', region: 'Kalimantan Timur', islandGroup: 'Kalimantan', lat: 0.4354, lng: 117.2514, temp: 36.8, humidity: 32, risk: 'Tinggi', probability: 88, status: 'Perlu diperiksa', sensorId: 'SNS-KT-01', sensorStatus: 'Online', lastUpdate: '10 menit lalu', hotspotDetected: true, hotspotConfidence: 85 },
@@ -106,7 +109,7 @@ function LeafletMap({ locations, selectedId, onSelect, onOpenCamera, basemap, co
 
   useEffect(() => {
     if (!containerRef.current) return undefined;
-    const map = L.map(containerRef.current, { zoomControl: false, attributionControl: true, scrollWheelZoom: true });
+    const map = L.map(containerRef.current, { zoomControl: false, attributionControl: true, scrollWheelZoom: true, zoomAnimation: false });
     map.attributionControl.setPosition('bottomleft');
     L.control.zoom({ position: 'topright' }).addTo(map);
     map.setView([-2.5, 118], 4);
@@ -188,7 +191,8 @@ function LeafletMap({ locations, selectedId, onSelect, onOpenCamera, basemap, co
     } else if (compact) {
       map.setView([-2.5, 118], 4);
     }
-    window.setTimeout(() => map.invalidateSize(), 120);
+    const invalidateTimer = window.setTimeout(() => map.invalidateSize(), 120);
+    return () => window.clearTimeout(invalidateTimer);
   }, [locations, selectedId, compact]);
 
   return <div ref={containerRef} className={`leaflet-map ${compact ? 'leaflet-map-compact' : ''}`} aria-label="Peta pemantauan Indonesia" />;
@@ -262,6 +266,8 @@ function App() {
     const regionMatches = region === 'Semua wilayah' || location.islandGroup === region;
     return regionMatches && (risk === 'Semua risiko' || location.risk === risk) && (!hotspotsOnly || location.hotspotDetected) && text.includes(mapQuery.trim().toLowerCase());
   }), [region, risk, hotspotsOnly, mapQuery]);
+  const mapSelectedLocation = filteredLocations.find((location) => location.id === selectedId) || filteredLocations[0] || null;
+  const mapSelectedCamera = mapSelectedLocation ? nearestCamera(mapSelectedLocation) : null;
   const filteredSensors = useMemo(() => LOCATIONS.filter((location) => {
     const matchesText = `${location.name} ${location.region} ${location.sensorId}`.toLowerCase().includes(sensorQuery.toLowerCase());
     const matchesStatus = sensorStatusFilter === 'Semua status' || location.sensorStatus === sensorStatusFilter;
@@ -274,6 +280,12 @@ function App() {
   const highRiskCount = LOCATIONS.filter((location) => location.risk === 'Tinggi').length;
   const onlineCount = LOCATIONS.filter((location) => location.sensorStatus === 'Online').length;
   const hotspotCount = LOCATIONS.filter((location) => location.hotspotDetected).length;
+
+  useEffect(() => {
+    if (page === 'map' && mapSelectedLocation && mapSelectedLocation.id !== selectedId) {
+      setSelectedId(mapSelectedLocation.id);
+    }
+  }, [page, mapSelectedLocation, selectedId]);
 
   useEffect(() => {
     if (!siteMenuOpen) return undefined;
@@ -406,7 +418,29 @@ function App() {
         <header className="topbar">
           <button className="icon-button mobile-menu-button" onClick={() => setMenuOpen(true)} aria-label="Buka menu"><Menu size={19} /></button>
           <div className="breadcrumbs"><span>RAKSAWANA</span><span className="crumb-slash">/</span><strong>{PAGE_COPY[page][0]}</strong></div>
-          <div className="topbar-tools"><span className="topbar-date"><Clock3 size={15} />28 Oktober 2026 <i /> 18:30 WIB</span><div className="notification-anchor"><button className={`icon-button notification-button ${notificationOpen ? 'button-active' : ''}`} onClick={() => setNotificationOpen((open) => !open)} aria-label="Buka peringatan"><Bell size={18} />{unreadCount > 0 && <span className="notification-indicator" />}</button>{notificationOpen && <div className="notification-popover"><div className="popover-heading"><strong>Peringatan terbaru</strong><button className="text-action" onClick={markAllAlerts}>Tandai semua</button></div>{alerts.filter((alert) => alert.status === 'Belum ditinjau').slice(0, 3).map((alert) => <button className="popover-alert" key={alert.id} onClick={() => { goTo('alerts'); setNotificationOpen(false); }}><span className="alert-mark"><AlertTriangle size={14} /></span><span><strong>{alert.title}</strong><small>{LOCATIONS.find((item) => item.id === alert.locationId)?.name} · {alert.time}</small></span></button>)}<button className="popover-footer" onClick={() => goTo('alerts')}>Buka semua peringatan <ArrowRight size={14} /></button></div>}</div><div className="topbar-data-stamp"><Activity size={14} /><span><strong>Data demo</strong><small>28 Okt · 18:30 WIB</small></span></div></div>
+          <div className="topbar-tools">
+            <span className="topbar-date"><Clock3 size={15} />28 Oktober 2026 <i /> 18:30 WIB</span>
+            <div className="notification-anchor">
+              <button className={`icon-button notification-button ${notificationOpen ? 'button-active' : ''}`} onClick={() => setNotificationOpen((open) => !open)} aria-label="Buka peringatan">
+                <Bell size={18} />{unreadCount > 0 && <span className="notification-indicator" />}
+              </button>
+              {notificationOpen && <div className="notification-popover">
+                <div className="popover-heading">
+                  <strong>Peringatan terbaru</strong>
+                  {unreadCount > 0 && <button className="text-action" onClick={markAllAlerts}>Tandai semua</button>}
+                </div>
+                {unreadCount > 0 ? alerts.filter((alert) => alert.status === 'Belum ditinjau').slice(0, 3).map((alert) => <button className="popover-alert" key={alert.id} onClick={() => { goTo('alerts'); setNotificationOpen(false); }}>
+                  <span className="alert-mark"><AlertTriangle size={14} /></span>
+                  <span><strong>{alert.title}</strong><small>{LOCATIONS.find((item) => item.id === alert.locationId)?.name} · {alert.time}</small></span>
+                </button>) : <div className="notification-empty">
+                  <span className="alert-mark alert-mark-complete"><Check size={14} /></span>
+                  <span><strong>Semua peringatan ditinjau</strong><small>Belum ada tindakan yang menunggu.</small></span>
+                </div>}
+                <button className="popover-footer" onClick={() => goTo('alerts')}>Buka semua peringatan <ArrowRight size={14} /></button>
+              </div>}
+            </div>
+            <div className="topbar-data-stamp"><Activity size={14} /><span><strong>Data demo</strong><small>28 Okt · 18:30 WIB</small></span></div>
+          </div>
         </header>
 
         <div className="page-content">
@@ -441,6 +475,22 @@ function App() {
             </section>
 
             <section className="lower-grid"><article className="location-panel"><header className="section-heading"><div><div className="eyebrow">Pembaruan terbaru</div><h2>Kondisi lokasi</h2></div><button className="text-action" onClick={() => goTo('map')}>Semua lokasi <ArrowRight size={14} /></button></header><div className="location-list">{renderLocationRows(LOCATIONS.slice(0, 4), true)}</div></article><article className="camera-feature"><div className="camera-feature-head"><div><div className="eyebrow">Kamera termal</div><h2>Kamera terdekat</h2></div><Camera size={18} /></div><button className="camera-feature-image" onClick={() => openCamera(closestCamera.id)} aria-label="Buka cuplikan thermal"><img src="https://i.ytimg.com/vi/DdK9BDTW0LI/maxresdefault.jpg" alt="Cuplikan thermal drone pemantau titik panas" /><span className="play-control">▶</span><span className="image-reference">CUPLIKAN VIDEO</span></button><div className="camera-feature-meta"><div><strong>{closestCamera.name}</strong><span>{closestCamera.region}</span></div><button onClick={() => openCamera(closestCamera.id)} aria-label="Buka video referensi"><ArrowRight size={17} /></button></div><p>Video contoh pemantauan titik panas menggunakan kamera thermal drone. Bukan siaran langsung.</p></article></section>
+
+            <section className="whatsapp-contact" aria-labelledby="whatsapp-contact-title">
+              <div className="whatsapp-contact-copy">
+                <span className="whatsapp-contact-icon"><MessageCircle size={21} /></span>
+                <div>
+                  <span className="eyebrow">Bantuan lapangan</span>
+                  <h2 id="whatsapp-contact-title">Butuh informasi karhutla?</h2>
+                  <p>Hubungi tim RAKSAWANA untuk memperoleh informasi dan tindak lanjut lapangan.</p>
+                </div>
+              </div>
+              <a className="whatsapp-contact-button" href={WHATSAPP_URL} target="_blank" rel="noreferrer">
+                <MessageCircle size={18} />
+                Hubungi Kami via WhatsApp
+                <ExternalLink size={14} />
+              </a>
+            </section>
           </>}
 
           {page === 'map' && <div className="island-group-filter" role="group" aria-label="Filter pulau">
@@ -452,11 +502,11 @@ function App() {
             }}>{group}</button>)}
           </div>}
 
-          {page === 'map' && <section className="map-workspace"><div className="surface map-main-panel"><div className="map-toolbar"><label className="map-search"><Search size={16} /><input value={mapQuery} onChange={(event) => setMapQuery(event.target.value)} placeholder="Cari lokasi, wilayah, sensor, atau koordinat" /><kbd>/</kbd></label><label className="select-wrap"><span>Wilayah</span><select value={region} onChange={(event) => setRegion(event.target.value)}><option>Semua wilayah</option><option>Kalimantan</option><option>Sumatra</option></select><ChevronDown size={14} /></label><label className="select-wrap"><span>Risiko</span><select value={risk} onChange={(event) => setRisk(event.target.value)}><option>Semua risiko</option><option>Tinggi</option><option>Sedang</option><option>Rendah</option></select><ChevronDown size={14} /></label><span className="result-count">{filteredLocations.length} titik</span></div>{mapPanel(filteredLocations)}<div className="map-key"><span><i className="key-dot key-high" />Risiko tinggi</span><span><i className="key-dot key-mid" />Risiko sedang</span><span><i className="key-dot key-low" />Risiko rendah</span><span><i className="key-camera"><span /></i>Kamera thermal</span></div></div><aside className="surface map-side-panel"><header className="section-heading"><div><div className="eyebrow">DAFTAR LOKASI</div><h2>{filteredLocations.length} titik terpantau</h2></div><Layers3 size={17} /></header><div className="map-location-list">{filteredLocations.length ? filteredLocations.map((location) => <button key={location.id} className={`map-location-item ${selectedId === location.id ? 'selected' : ''}`} onClick={() => selectLocation(location.id)}><div className="map-location-head"><strong>{location.name}</strong><RiskLabel risk={location.risk} /></div><span>{location.region}</span><div className="coordinate-line"><span>LAT <b>{location.lat.toFixed(4)}</b></span><span>LNG <b>{location.lng.toFixed(4)}</b></span></div></button>) : <div className="empty-results"><Search size={18} /><strong>Tidak ada lokasi ditemukan</strong><span>Coba kata kunci atau filter lain.</span></div>}</div><div className="location-detail"><div className="detail-topline"><span className="eyebrow">LOKASI TERPILIH</span><RiskLabel risk={selectedLocation.risk} /></div><h3>{selectedLocation.name}</h3><span className="detail-region">{selectedLocation.region}</span><div className="detail-stats"><span><Thermometer size={14} />{selectedLocation.temp}°C</span><span><Wind size={14} />{selectedLocation.humidity}% RH</span></div><div className="detail-probability"><span>Perkiraan risiko</span><strong>{selectedLocation.probability}%</strong></div><div className="probability-track"><span style={{ width: `${selectedLocation.probability}%` }} /></div><button className="nearest-camera-row" onClick={() => openCamera(closestCamera.id)}><Camera size={16} /><span><small>KAMERA TERDEKAT · {closestCamera.distance.toFixed(1)} KM</small><strong>{closestCamera.name}</strong></span><ArrowRight size={15} /></button></div></aside></section>}
+          {page === 'map' && <section className="map-workspace"><div className="surface map-main-panel"><div className="map-toolbar"><label className="map-search"><Search size={16} /><input value={mapQuery} onChange={(event) => setMapQuery(event.target.value)} placeholder="Cari lokasi, wilayah, sensor, atau koordinat" /><kbd>/</kbd></label><label className="select-wrap"><span>Wilayah</span><select value={region} onChange={(event) => setRegion(event.target.value)}><option>Semua wilayah</option><option>Kalimantan</option><option>Sumatra</option></select><ChevronDown size={14} /></label><label className="select-wrap"><span>Risiko</span><select value={risk} onChange={(event) => setRisk(event.target.value)}><option>Semua risiko</option><option>Tinggi</option><option>Sedang</option><option>Rendah</option></select><ChevronDown size={14} /></label><span className="result-count">{filteredLocations.length} titik</span></div>{mapPanel(filteredLocations)}<div className="map-key"><span><i className="key-dot key-high" />Risiko tinggi</span><span><i className="key-dot key-mid" />Risiko sedang</span><span><i className="key-dot key-low" />Risiko rendah</span><span><i className="key-camera"><span /></i>Kamera thermal</span></div></div><aside className="surface map-side-panel"><header className="section-heading"><div><div className="eyebrow">DAFTAR LOKASI</div><h2>{filteredLocations.length} titik terpantau</h2></div><Layers3 size={17} /></header><div className="map-location-list">{filteredLocations.length ? filteredLocations.map((location) => <button key={location.id} className={`map-location-item ${selectedId === location.id ? 'selected' : ''}`} onClick={() => selectLocation(location.id)}><div className="map-location-head"><strong>{location.name}</strong><RiskLabel risk={location.risk} /></div><span>{location.region}</span><div className="coordinate-line"><span>LAT <b>{location.lat.toFixed(4)}</b></span><span>LNG <b>{location.lng.toFixed(4)}</b></span></div></button>) : <div className="empty-results"><Search size={18} /><strong>Tidak ada lokasi ditemukan</strong><span>Coba kata kunci atau filter lain.</span></div>}</div>{mapSelectedLocation && <div className="location-detail"><div className="detail-topline"><span className="eyebrow">LOKASI TERPILIH</span><RiskLabel risk={mapSelectedLocation.risk} /></div><h3>{mapSelectedLocation.name}</h3><span className="detail-region">{mapSelectedLocation.region}</span><div className="detail-stats"><span><Thermometer size={14} />{mapSelectedLocation.temp}°C</span><span><Wind size={14} />{mapSelectedLocation.humidity}% RH</span></div><div className="detail-probability"><span>Perkiraan risiko</span><strong>{mapSelectedLocation.probability}%</strong></div><div className="probability-track"><span style={{ width: `${mapSelectedLocation.probability}%` }} /></div><button className="nearest-camera-row" onClick={() => openCamera(mapSelectedCamera.id)}><Camera size={16} /><span><small>KAMERA TERDEKAT · {mapSelectedCamera.distance.toFixed(1)} KM</small><strong>{mapSelectedCamera.name}</strong></span><ArrowRight size={15} /></button></div>}</aside></section>}
 
           {page === 'sensors' && <section className="surface table-surface"><header className="section-heading table-heading"><div><div className="eyebrow">PERANGKAT LAPANGAN</div><h2>Status dan pembacaan sensor</h2></div><label className="map-search sensor-search"><Search size={16} /><input value={sensorQuery} onChange={(event) => setSensorQuery(event.target.value)} placeholder="Cari sensor atau lokasi" /></label></header><div className="table-scroll"><table><thead><tr><th>Perangkat</th><th>Lokasi</th><th>Suhu</th><th>Kelembapan</th><th>Pembaruan</th><th>Status</th><th>Risiko</th><th /></tr></thead><tbody>{filteredSensors.map((location) => <tr key={location.id}><td><strong className="table-device">{location.sensorId}</strong><small>Sensor lingkungan</small></td><td><strong>{location.name}</strong><small>{location.region}</small></td><td className={location.temp >= 36 ? 'reading-warm' : ''}>{location.temp.toFixed(1)} °C</td><td>{location.humidity} %</td><td>{location.lastUpdate}</td><td><StatusPill tone={location.sensorStatus === 'Online' ? 'green' : location.sensorStatus === 'Offline' ? 'red' : 'amber'}>{location.sensorStatus}</StatusPill></td><td><RiskLabel risk={location.risk} /></td><td><button className="row-action" onClick={() => { selectLocation(location.id); goTo('map'); }}>Lihat peta <ArrowRight size={13} /></button></td></tr>)}</tbody></table></div><footer className="table-footer">Menampilkan {filteredSensors.length} dari {LOCATIONS.length} perangkat <span>Data simulasi</span></footer></section>}
 
-          {page === 'alerts' && <section className="alerts-layout"><div className="surface alert-summary"><div className="eyebrow">STATUS TINJAUAN</div><strong>{unreadCount.toString().padStart(2, '0')}</strong><span>Peringatan menunggu tinjauan</span><button className="button-secondary" onClick={markAllAlerts}><Check size={15} />Tandai semua ditinjau</button></div><div className="surface alert-feed"><header className="section-heading"><div><div className="eyebrow">CATATAN PETUGAS</div><h2>Temuan terbaru</h2></div><span className="result-count">{visibleAlerts.length} catatan</span></header>{visibleAlerts.map((alert) => { const location = LOCATIONS.find((item) => item.id === alert.locationId); return <article className={`alert-item ${alert.status === 'Belum ditinjau' ? 'alert-unread' : ''}`} key={alert.id}><span className={`alert-icon ${location?.risk === 'Tinggi' ? 'alert-icon-high' : ''}`}>{location?.risk === 'Tinggi' ? <Flame size={17} /> : <AlertTriangle size={17} />}</span><div className="alert-content"><div className="alert-item-meta"><span>{alert.source}</span><time>{alert.time}</time></div><h3>{alert.title}</h3><p>{location?.name} · {location?.region}</p><div className="alert-data"><span><Thermometer size={13} />{location?.temp}°C</span><span><Wind size={13} />{location?.humidity}% RH</span><RiskLabel risk={location?.risk || 'Sedang'} /></div></div><div className="alert-actions"><StatusPill tone={alert.status === 'Ditinjau' ? 'green' : 'amber'}>{alert.status}</StatusPill>{alert.status === 'Belum ditinjau' && <button className="row-action" onClick={() => markAlert(alert.id)}>Tandai ditinjau <Check size={13} /></button>}</div></article>; })}</div></section>}
+          {page === 'alerts' && <section className="alerts-layout"><div className="surface alert-summary"><div className="eyebrow">STATUS TINJAUAN</div><strong>{unreadCount.toString().padStart(2, '0')}</strong><span>Peringatan menunggu tinjauan</span><button className="button-secondary" onClick={markAllAlerts}><Check size={15} />Tandai semua ditinjau</button></div><div className="surface alert-feed"><header className="section-heading"><div><div className="eyebrow">CATATAN PETUGAS</div><h2>Temuan terbaru</h2></div><span className="result-count">{visibleAlerts.length} catatan</span></header>{visibleAlerts.length ? visibleAlerts.map((alert) => { const location = LOCATIONS.find((item) => item.id === alert.locationId); return <article className={`alert-item ${alert.status === 'Belum ditinjau' ? 'alert-unread' : ''}`} key={alert.id}><span className={`alert-icon ${location?.risk === 'Tinggi' ? 'alert-icon-high' : ''}`}>{location?.risk === 'Tinggi' ? <Flame size={17} /> : <AlertTriangle size={17} />}</span><div className="alert-content"><div className="alert-item-meta"><span>{alert.source}</span><time>{alert.time}</time></div><h3>{alert.title}</h3><p>{location?.name} · {location?.region}</p><div className="alert-data"><span><Thermometer size={13} />{location?.temp}°C</span><span><Wind size={13} />{location?.humidity}% RH</span><RiskLabel risk={location?.risk || 'Sedang'} /></div></div><div className="alert-actions"><StatusPill tone={alert.status === 'Ditinjau' ? 'green' : 'amber'}>{alert.status}</StatusPill>{alert.status === 'Belum ditinjau' && <button className="row-action" onClick={() => markAlert(alert.id)}>Tandai ditinjau <Check size={13} /></button>}</div></article>; }) : <div className="empty-results alert-empty"><Check size={18} /><strong>Tidak ada peringatan menunggu</strong><span>Semua temuan sudah ditinjau.</span></div>}</div></section>}
 
           {page === 'history' && <section className="surface table-surface"><header className="section-heading table-heading"><div><div className="eyebrow">LOG AKTIVITAS</div><h2>Riwayat pemantauan</h2></div><StatusPill tone="green">Tersimpan</StatusPill></header><div className="history-list">{[
             ['18:20 WIB', 'Suhu melewati 37°C', 'Hutan Gambut Sebangau', 'Sensor SNS-SB-02', 'orange'],

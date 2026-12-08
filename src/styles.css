@@ -251,6 +251,83 @@
 .field-notes-foot { display: flex; gap: 8px; align-items: flex-start; margin-top: auto; padding-top: 18px; color: #68756b; font-size: 9px; line-height: 1.5; }
 .field-notes-foot svg { flex: 0 0 auto; color: #67806b; }
 
+.whatsapp-contact {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
+	align-items: center;
+	gap: 24px;
+	margin-top: 22px;
+	padding: 20px;
+	border: 1px solid #31483a;
+	border-radius: 7px;
+	color: #eef4ef;
+	background: #1d3025;
+}
+
+.whatsapp-contact-copy {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+}
+
+.whatsapp-contact-icon {
+	display: grid;
+	flex: 0 0 38px;
+	place-items: center;
+	width: 38px;
+	height: 38px;
+	border: 1px solid #53685a;
+	border-radius: 50%;
+	color: #d9bc86;
+	background: #2a4033;
+}
+
+.whatsapp-contact .eyebrow {
+	color: #9db0a2;
+}
+
+.whatsapp-contact h2 {
+	margin: 5px 0 4px;
+	color: #f5f7f4;
+	font: 400 24px/1.1 'Newsreader', Georgia, serif;
+}
+
+.whatsapp-contact p {
+	max-width: 620px;
+	margin: 0;
+	color: #b9c5bc;
+	font-size: 11px;
+	line-height: 1.55;
+}
+
+.whatsapp-contact-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 9px;
+	min-height: 48px;
+	padding: 0 16px;
+	border: 1px solid #25d366;
+	border-radius: 5px;
+	color: #fff;
+	background: #1f9d55;
+	font-size: 12px;
+	font-weight: 600;
+	text-decoration: none;
+	transition: background .16s ease, border-color .16s ease, transform .16s ease;
+}
+
+.whatsapp-contact-button svg:last-child {
+	margin-left: auto;
+	opacity: .75;
+}
+
+.whatsapp-contact-button:hover {
+	border-color: #46df7e;
+	background: #258c50;
+	transform: translateY(-1px);
+}
+
 @media (max-width: 1120px) {
 	.dashboard-stage { grid-template-columns: minmax(0, 1.45fr) minmax(250px, 0.75fr); gap: 18px; }
 	.field-notes { padding-left: 16px; }
@@ -264,6 +341,7 @@
 	.field-notes-heading h2 { font-size: 23px; }
 	.field-risk-row { min-height: 75px; padding: 10px 0; }
 	.field-notes-foot { padding-top: 12px; }
+	.whatsapp-contact { grid-template-columns: minmax(0, 1fr); gap: 16px; }
 }
 
 .thermal-feed-layout {
@@ -320,4 +398,38 @@
 	@media (max-width: 680px) {
 		.site-selector-menu { max-height: 55vh; }
 		.topbar-data-stamp { display: none; }
+	}
+
+	.notification-empty {
+		display: flex;
+		align-items: center;
+		gap: 9px;
+		padding: 13px 2px;
+		border-bottom: 1px solid #eef0eb;
+	}
+
+	.notification-empty > span:last-child {
+		display: grid;
+		gap: 3px;
+	}
+
+	.notification-empty strong {
+		color: #344037;
+		font-size: 10px;
+		font-weight: 600;
+	}
+
+	.notification-empty small {
+		color: #788078;
+		font-size: 9px;
+	}
+
+	.alert-mark-complete {
+		color: #4b7455;
+		background: #f0f6f1;
+	}
+
+	.alert-empty {
+		min-height: 180px;
+		align-content: center;
 	}
