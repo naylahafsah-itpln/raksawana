@@ -481,7 +481,7 @@ function App() {
                 <span className="whatsapp-contact-icon"><MessageCircle size={21} /></span>
                 <div>
                   <span className="eyebrow">Bantuan lapangan</span>
-                  <h2 id="whatsapp-contact-title">Butuh informasi karhutla?</h2>
+                  <h2 id="whatsapp-contact-title">Butuh informasi mengenai karhutla?</h2>
                   <p>Hubungi tim RAKSAWANA untuk memperoleh informasi dan tindak lanjut lapangan.</p>
                 </div>
               </div>
